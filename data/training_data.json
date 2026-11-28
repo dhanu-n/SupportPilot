@@ -1,0 +1,34 @@
+[
+  {
+    "title": "VPN Connection Failing",
+    "description": "Unable to connect to company VPN",
+    "category": "Network Connectivity",
+    "sub_category": "VPN Access",
+    "severity": "High",
+    "priority": "P1 - Critical"
+  },
+  {
+    "title": "Software Installation Error",
+    "description": "Unable to install required software",
+    "category": "Software",
+    "sub_category": "Software Installation",
+    "severity": "Medium",
+    "priority": "P2 - High"
+  },
+  {
+    "title": "Password Reset Required",
+    "description": "User forgot password and cannot login",
+    "category": "Account Access",
+    "sub_category": "Password Reset",
+    "severity": "Medium",
+    "priority": "P3 - Medium"
+  },
+  {
+    "title": "Printer Not Responding",
+    "description": "Office printer is not responding",
+    "category": "Hardware",
+    "sub_category": "Printer",
+    "severity": "Low",
+    "priority": "P4 - Low"
+  }
+]

@@ -1,180 +1,187 @@
-import sqlite3
-from flask import Flask, render_template, request, jsonify
-from database import create_table, save_ticket, get_all_tickets
+from flask import Flask, render_template, request
+from time import perf_counter
 from classifier import classify_ticket
+from database import get_average_confidence
+from database import (
+    create_table,
+    save_ticket,
+    get_recent_tickets,
+    get_ticket_count,
+    get_average_confidence
+)
+
+
 app = Flask(__name__)
 
 create_table()
-# Web interface
+
+
 @app.route("/", methods=["GET", "POST"])
-def home():
+def m1_home():
 
     result = None
+    processing_time = 0
 
     if request.method == "POST":
 
-        name = request.form.get("name", "").strip()
-        email = request.form.get("email", "").strip()
-        department = request.form.get("department", "").strip()
-        description = request.form.get("description", "").strip()
+        start_time = perf_counter()
 
-        if not name or not description:
+        employee_name = request.form.get(
+            "employee_name",
+            ""
+        ).strip()
+
+        requester_email = request.form.get(
+            "requester_email",
+            ""
+        ).strip()
+
+        department = request.form.get(
+            "department",
+            ""
+        ).strip()
+
+        title = request.form.get(
+            "title",
+            ""
+        ).strip()
+
+        description = request.form.get(
+            "description",
+            ""
+        ).strip()
+
+        if not all([
+            employee_name,
+            requester_email,
+            department,
+            title,
+            description
+        ]):
+
             result = {
-                "error": "Please enter your name and ticket description."
+                "error": "Please fill in all required fields."
             }
 
         else:
-            category, severity, priority = classify_ticket(description)
+
+            (
+                category,
+                sub_category,
+                severity,
+                priority,
+                confidence
+            ) = classify_ticket(description)
 
             ticket_id = save_ticket(
-                name,
+                employee_name,
+                title,
                 description,
+                requester_email,
+                department,
                 category,
+                sub_category,
                 severity,
-                priority
+                priority,
+                confidence
+            )
+
+            processing_time = round(
+                perf_counter() - start_time,
+                2
             )
 
             result = {
-                "id": ticket_id,
-                "name": name,
+                "ticket_id": f"{ticket_id:04d}",
+                "employee_name": employee_name,
+                "requester_email": requester_email,
+                "department": department,
+                "title": title,
                 "description": description,
                 "category": category,
+                "sub_category": sub_category,
                 "severity": severity,
                 "priority": priority,
-                "email": email,
-                "department": department,
+                "confidence": confidence,
+                "status": "Classified"
             }
 
-    tickets = get_all_tickets()
+    return render_template(
+        "m1.html",
+        result=result,
+        recent_tickets=get_recent_tickets(),
+        total_tickets=get_ticket_count(),
+        average_confidence=get_average_confidence(),
+        processing_time=processing_time
+    )
+
+
+@app.route("/analytics")
+def analytics():
 
     return render_template(
-        "index.html",
-        result=result,
-        tickets=tickets
+        "analytics.html",
+        total_tickets=get_ticket_count(),
+        average_confidence=get_average_confidence()
     )
 
 
-# REST API for submitting tickets
-@app.route("/api/tickets", methods=["POST"])
-def submit_ticket_api():
-
-    data = request.get_json(silent=True)
-
-    if not data:
-        return jsonify({"error": "JSON data required"}), 400
-
-    name = data.get("name", "").strip()
-    email = data.get("email", "").strip()
-    department = data.get("department", "").strip()
-    description = data.get("description", "").strip()
-
-    if not name or not email or not department or not description:
-        return jsonify({
-            "error": "Name, email, department, and description are required"
-        }), 400
-
-    category, severity, priority = classify_ticket(description)
-
-    ticket_id = save_ticket(
-        name,
-        description,
-        category,
-        severity,
-        priority,
-        email,
-        department
-    )
-
-    return jsonify({
-        "ticket_id": ticket_id,
-        "name": name,
-        "description": description,
-        "category": category,
-        "severity": severity,
-        "priority": priority,
-        "status": "Open"
-    }), 201
-
-
-# REST API to view stored tickets
-@app.route("/api/tickets", methods=["GET"])
-def view_tickets_api():
-
-    tickets = get_all_tickets()
-
-    ticket_list = []
-
-    for ticket in tickets:
-
-        ticket_list.append({
-            "id": ticket[0],
-            "name": ticket[1],
-            "description": ticket[2],
-            "category": ticket[3],
-            "severity": ticket[4],
-            "priority": ticket[5],
-            "status": ticket[6]
-        })
-
-    return jsonify(ticket_list)
-
-# Dashboard page and its data API
-
-
-# Dashboard page
 @app.route("/dashboard")
 def dashboard():
-    return render_template("dashboard.html")
+
+    return render_template(
+        "dashboard.html"
+    )
 
 
 @app.route("/api/stats")
-def dashboard_stats():
+def stats():
+    import sqlite3
 
-    conn = sqlite3.connect("tickets.db")
-    cursor = conn.cursor()
+    connection = sqlite3.connect("tickets.db")
+    connection.row_factory = sqlite3.Row
 
-    cursor.execute("SELECT COUNT(*) FROM tickets")
-    total = cursor.fetchone()[0]
-
-    cursor.execute("SELECT status, COUNT(*) FROM tickets GROUP BY status")
-    by_status = dict(cursor.fetchall())
-
-    cursor.execute("SELECT priority, COUNT(*) FROM tickets GROUP BY priority")
-    by_priority = dict(cursor.fetchall())
-
-    cursor.execute("SELECT severity, COUNT(*) FROM tickets GROUP BY severity")
-    by_severity = dict(cursor.fetchall())
-
-    cursor.execute("SELECT category, COUNT(*) FROM tickets GROUP BY category")
-    by_category = dict(cursor.fetchall())
-
-    cursor.execute("""
-        SELECT id, name, category, priority
+    severity_rows = connection.execute("""
+        SELECT severity, COUNT(*) AS total
         FROM tickets
-        ORDER BY id DESC
-        LIMIT 5
-    """)
-    recent = cursor.fetchall()
+        GROUP BY severity
+    """).fetchall()
 
-    conn.close()
+    priority_rows = connection.execute("""
+        SELECT priority, COUNT(*) AS total
+        FROM tickets
+        GROUP BY priority
+    """).fetchall()
 
-    return jsonify({
-        "total": total,
-        "by_status": by_status,
-        "by_priority": by_priority,
-        "by_severity": by_severity,
-        "by_category": by_category,
-        "recent": [
-            {
-                "id": t[0],
-                "name": t[1],
-                "category": t[2],
-                "priority": t[3]
-            }
-            for t in recent
-        ]
-    })
+    category_rows = connection.execute("""
+        SELECT category, COUNT(*) AS total
+        FROM tickets
+        GROUP BY category
+    """).fetchall()
 
+    connection.close()
+
+    return {
+        "average_confidence": get_average_confidence(),
+        "severity": {
+            row["severity"]: row["total"]
+            for row in severity_rows
+        },
+
+        "priority": {
+            row["priority"]: row["total"]
+            for row in priority_rows
+        },
+
+        "category": {
+            row["category"]: row["total"]
+            for row in category_rows
+        }
+    }
 
 if __name__ == "__main__":
-    app.run(debug=True)
+
+    app.run(
+        debug=True,
+        port=5000
+    )

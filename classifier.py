@@ -1,54 +1,113 @@
-import os
-import pickle
+import json
+import re
+from pathlib import Path
 
-MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "ticket_classifier.pkl")
+BASE_DIR = Path(__file__).resolve().parent
+DATA_PATH = BASE_DIR / "data" / "training_data.json"
 
-
-def load_model():
-    with open(MODEL_PATH, "rb") as file:
-        models = pickle.load(file)
-
-    return models
+with open(DATA_PATH, "r", encoding="utf-8") as file:
+    TRAINING_DATA = json.load(file)
 
 
-models = load_model()
-
-# Keyword rules: words that clearly show how serious a ticket is
-LOW_WORDS = ["no rush", "not urgent", "minor", "whenever", "low priority", "no hurry"]
-CRITICAL_WORDS = ["everyone", "entire", "whole office", "whole team", "all users",
-                  "outage", "company wide", "company-wide", "production down", "server down"]
-HIGH_WORDS = ["urgent", "urgently", "asap", "immediately", "critical", "deadline",
-              "client meeting", "blocking", "cannot work", "emergency"]
-
-
-def apply_severity_rules(description, model_severity):
-    text = description.lower()
-    if any(w in text for w in LOW_WORDS):
-        return "Low"
-    if any(w in text for w in CRITICAL_WORDS):
-        return "Critical"
-    if any(w in text for w in HIGH_WORDS):
-        return "High"
-    return model_severity
+KEYWORDS = {
+    "Network Connectivity": [
+        "vpn", "wifi", "wi-fi", "internet", "network",
+        "connection", "router", "dns"
+    ],
+    "Software": [
+        "software", "application", "app", "install",
+        "installation", "program", "system error"
+    ],
+    "Account Access": [
+        "password", "login", "log in", "account",
+        "locked", "reset password", "access denied"
+    ],
+    "Hardware": [
+        "printer", "keyboard", "mouse", "monitor",
+        "laptop", "computer", "screen", "device"
+    ]
+}
 
 
 def classify_ticket(description):
+    text = description.lower().strip()
 
-    category_model = models["category_model"]
-    severity_model = models["severity_model"]
+    scores = {}
 
-    category = category_model.predict([description])[0]
-    severity = severity_model.predict([description])[0]
-    severity = apply_severity_rules(description, severity)
+    for category, keywords in KEYWORDS.items():
+        score = 0
 
-    # Priority assignment
-    priority_map = {
-        "Critical": "P1 - Urgent",
-        "High": "P2 - High",
-        "Medium": "P3 - Medium",
-        "Low": "P4 - Low"
+        for keyword in keywords:
+            if keyword in text:
+                score += 1
+
+        scores[category] = score
+
+    category = max(scores, key=scores.get)
+
+    if scores[category] == 0:
+        category = "System Troubleshooting"
+        sub_category = "General System Issue"
+        severity = "Medium"
+        priority = "P3 - Medium"
+        confidence = 62
+        return category, sub_category, severity, priority, confidence
+
+    matched_score = scores[category]
+    confidence = min(95, 70 + matched_score * 8)
+
+    sub_categories = {
+        "Network Connectivity": "VPN Access",
+        "Software": "Software Installation",
+        "Account Access": "Password Reset",
+        "Hardware": "Printer / Device Issue"
     }
 
-    priority = priority_map.get(severity, "P3 - Medium")
+    sub_category = sub_categories.get(
+        category,
+        "General Issue"
+    )
 
-    return category, severity, priority
+    urgent_words = [
+        "urgent",
+        "critical",
+        "production down",
+        "cannot work",
+        "business stopped",
+        "client meeting",
+        "security breach"
+    ]
+
+    high_words = [
+        "not working",
+        "unable",
+        "failed",
+        "error",
+        "down"
+    ]
+
+    if any(word in text for word in urgent_words):
+        severity = "Critical"
+        priority = "P1 - Critical"
+    elif any(word in text for word in high_words):
+        severity = "High"
+        priority = "P2 - High"
+    else:
+        severity = "Medium"
+        priority = "P3 - Medium"
+
+    return (
+        category,
+        sub_category,
+        severity,
+        priority,
+        confidence
+    )
+
+
+if __name__ == "__main__":
+    result = classify_ticket(
+        "Unable to connect to VPN and I have an important meeting"
+    )
+
+    print(result)

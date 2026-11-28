@@ -1,117 +1,169 @@
 import sqlite3
-DB_NAME = "tickets.db"
+from pathlib import Path
+from datetime import datetime
+
+
+BASE_DIR = Path(__file__).resolve().parent
+DB_PATH = BASE_DIR / "tickets.db"
+
+
 def get_connection():
-    return sqlite3.connect(DB_NAME)
+    connection = sqlite3.connect(DB_PATH)
+    connection.row_factory = sqlite3.Row
+    return connection
 
 
 def create_table():
-    conn = get_connection()
-    cursor = conn.cursor()
+    connection = get_connection()
 
-    cursor.execute("""
+    connection.execute("""
         CREATE TABLE IF NOT EXISTS tickets (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
+            ticket_id TEXT UNIQUE NOT NULL,
+            employee_name TEXT NOT NULL DEFAULT 'Unknown',
+            title TEXT NOT NULL,
             description TEXT NOT NULL,
-            category TEXT,
-            severity TEXT,
-            priority TEXT,
-            status TEXT DEFAULT 'Open'
+            requester_email TEXT NOT NULL,
+            department TEXT NOT NULL,
+            category TEXT NOT NULL,
+            sub_category TEXT NOT NULL,
+            severity TEXT NOT NULL,
+            priority TEXT NOT NULL,
+            confidence INTEGER NOT NULL,
+            status TEXT NOT NULL,
+            created_at TEXT NOT NULL
         )
     """)
-    # Add new columns if they don't already exist
-    cursor.execute("PRAGMA table_info(tickets)")
-    columns = [row[1] for row in cursor.fetchall()]
 
-    if "email" not in columns:
-        cursor.execute("ALTER TABLE tickets ADD COLUMN email TEXT")
+    columns = connection.execute(
+        "PRAGMA table_info(tickets)"
+    ).fetchall()
 
-    if "department" not in columns:
-     cursor.execute("ALTER TABLE tickets ADD COLUMN department TEXT")
-    
+    column_names = [
+        column["name"]
+        for column in columns
+    ]
 
-    conn.commit()
-    conn.close()
+    if "employee_name" not in column_names:
+        connection.execute("""
+            ALTER TABLE tickets
+            ADD COLUMN employee_name TEXT
+            NOT NULL DEFAULT 'Unknown'
+        """)
+
+    connection.commit()
+    connection.close()
 
 
-def save_ticket(name, description, category, severity, priority,
-                email="", department=""):
+def save_ticket(
+    employee_name,
+    title,
+    description,
+    requester_email,
+    department,
+    category,
+    sub_category,
+    severity,
+    priority,
+    confidence
+):
+    connection = get_connection()
 
-    conn = get_connection()
-    cursor = conn.cursor()
+    ticket_code = "T-" + datetime.now().strftime(
+        "%Y%m%d%H%M%S%f"
+    )
 
-    cursor.execute("""
-        INSERT INTO tickets
-        (name, description, category, severity, priority,
-         email, department)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-    """, (name, description, category, severity, priority,
-          email, department))
+    created_at = datetime.now().strftime(
+        "%Y-%m-%d %H:%M:%S"
+    )
 
-    conn.commit()
+    cursor = connection.execute("""
+        INSERT INTO tickets (
+            ticket_id,
+            employee_name,
+            title,
+            description,
+            requester_email,
+            department,
+            category,
+            sub_category,
+            severity,
+            priority,
+            confidence,
+            status,
+            created_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        ticket_code,
+        employee_name,
+        title,
+        description,
+        requester_email,
+        department,
+        category,
+        sub_category,
+        severity,
+        priority,
+        confidence,
+        "Classified",
+        created_at
+    ))
+
+    connection.commit()
+
     ticket_id = cursor.lastrowid
-    conn.close()
+
+    connection.close()
 
     return ticket_id
 
-def get_all_tickets():
-    conn = get_connection()
-    cursor = conn.cursor()
 
-    cursor.execute("SELECT * FROM tickets ORDER BY id DESC")
-    tickets = cursor.fetchall()
+def get_recent_tickets(limit=5):
+    connection = get_connection()
 
-    conn.close()
+    tickets = connection.execute("""
+        SELECT *
+        FROM tickets
+        ORDER BY id DESC
+        LIMIT ?
+    """, (limit,)).fetchall()
+
+    connection.close()
+
     return tickets
 
 
+def get_ticket_count():
+    connection = get_connection()
 
-
-def get_stats():
-
-    conn = get_connection()
-    cursor = conn.cursor()
-
-    cursor.execute("SELECT COUNT(*) FROM tickets")
-    total = cursor.fetchone()[0]
-
-    cursor.execute("SELECT status, COUNT(*) FROM tickets GROUP BY status")
-    by_status = dict(cursor.fetchall())
-
-    cursor.execute("SELECT priority, COUNT(*) FROM tickets GROUP BY priority")
-    by_priority = dict(cursor.fetchall())
-
-    cursor.execute("SELECT severity, COUNT(*) FROM tickets GROUP BY severity")
-    by_severity = dict(cursor.fetchall())
-
-    cursor.execute("SELECT category, COUNT(*) FROM tickets GROUP BY category")
-    by_category = dict(cursor.fetchall())
-
-    cursor.execute("""
-        SELECT id, name, category, priority
+    result = connection.execute("""
+        SELECT COUNT(*) AS total
         FROM tickets
-        ORDER BY id DESC
-        LIMIT 5
-    """)
-    recent = cursor.fetchall()
+    """).fetchone()
 
-    conn.close()
+    connection.close()
 
-    recent_list = [
-        {
-            "id": t[0],
-            "name": t[1],
-            "category": t[2],
-            "priority": t[3]
-        }
-        for t in recent
-    ]
+    return result["total"]
 
-    return {
-        "total": total,
-        "by_status": by_status,
-        "by_priority": by_priority,
-        "by_severity": by_severity,
-        "by_category": by_category,
-        "recent": recent_list
-    }
+
+def get_average_confidence():
+    connection = get_connection()
+
+    result = connection.execute("""
+        SELECT AVG(confidence) AS average
+        FROM tickets
+    """).fetchone()
+
+    connection.close()
+
+    return round(result["average"] or 0, 1)
+
+
+def create_database():
+    create_table()
+
+
+if __name__ == "__main__":
+    create_table()
+    print("Database table created successfully.")
