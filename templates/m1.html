@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <title>SupportPilot - Milestone 1</title>
+    <title>SupportPilot</title>
 
     <link
         href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
@@ -51,7 +51,14 @@
             padding: 30px;
         }
 
-        .top-title {
+        .card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 3px 14px rgba(15, 23, 42, 0.08);
+        }
+
+        .top-title,
+        .card-title {
             color: #182433;
             font-weight: 700;
         }
@@ -60,15 +67,9 @@
             color: #64748b;
         }
 
-        .card {
-            border: none;
-            border-radius: 12px;
-            box-shadow: 0 3px 14px rgba(15, 23, 42, 0.08);
-        }
-
-        .card-title {
-            color: #263548;
-            font-weight: 700;
+        .result-box {
+            background: #f8fbff;
+            border-left: 4px solid #1267d6;
         }
 
         .metric-card {
@@ -79,19 +80,14 @@
         }
 
         .metric-value {
+            color: #1267d6;
             font-size: 22px;
             font-weight: bold;
-            color: #1267d6;
         }
 
         .metric-label {
-            font-size: 12px;
             color: #64748b;
-        }
-
-        .result-box {
-            background: #f8fbff;
-            border-left: 4px solid #1267d6;
+            font-size: 12px;
         }
 
         .priority {
@@ -101,6 +97,21 @@
 
         .confidence {
             color: #198754;
+            font-weight: bold;
+        }
+
+        .status-pending {
+            color: #f0a500;
+            font-weight: bold;
+        }
+
+        .status-resolved {
+            color: #198754;
+            font-weight: bold;
+        }
+
+        .status-escalated {
+            color: #dc3545;
             font-weight: bold;
         }
 
@@ -124,42 +135,56 @@
 <aside class="sidebar">
     <div class="brand">SupportPilot</div>
 
-    <a class="nav-link" href="/" data-page="tickets">
+    <a class="nav-link" href="/">
         Tickets
     </a>
 
-    <a
-        class="nav-link"
-        href="/#classification-result"
-        data-page="ai-agent"
-    >
+    <a class="nav-link" href="/#classification-result">
         AI Agent
     </a>
 
-    <a
-        class="nav-link"
-        href="/#recent-tickets"
-        data-page="recent-tickets"
-    >
-        Recent Tickets
+    <a class="nav-link" href="/#ticket-history">
+        Ticket History
     </a>
 
-    <a
-        class="nav-link"
-        href="/analytics"
-        data-page="analytics"
-    >
+    <a class="nav-link" href="/analytics">
         Analytics
     </a>
 
-    <a
-        class="nav-link"
-        href="/dashboard"
-        data-page="dashboard"
-    >
+    <a class="nav-link" href="/dashboard">
         Dashboard
     </a>
 </aside>
+
+<script>
+function updateActiveMenu() {
+    const links = document.querySelectorAll(".sidebar .nav-link");
+
+    links.forEach(link => link.classList.remove("active"));
+
+    const path = window.location.pathname;
+    const hash = window.location.hash;
+
+    let selector = '.sidebar a[href="/"]';
+
+    if (hash === "#classification-result") {
+        selector = '.sidebar a[href="/#classification-result"]';
+    } else if (hash === "#ticket-history") {
+        selector = '.sidebar a[href="/#ticket-history"]';
+    } else if (path === "/analytics") {
+        selector = '.sidebar a[href="/analytics"]';
+    }
+
+    const activeLink = document.querySelector(selector);
+
+    if (activeLink) {
+        activeLink.classList.add("active");
+    }
+}
+
+window.addEventListener("load", updateActiveMenu);
+window.addEventListener("hashchange", updateActiveMenu);
+</script>
 
 <main class="main-content">
 
@@ -176,7 +201,6 @@
     <div class="row g-4">
 
         <div class="col-lg-5">
-
             <div class="card p-4">
 
                 <h4 class="card-title mb-4">
@@ -194,7 +218,6 @@
                             type="text"
                             name="employee_name"
                             class="form-control"
-                            placeholder="Enter employee name"
                             required
                         >
                     </div>
@@ -208,7 +231,6 @@
                             type="email"
                             name="requester_email"
                             class="form-control"
-                            placeholder="employee@company.com"
                             required
                         >
                     </div>
@@ -248,7 +270,6 @@
                             type="text"
                             name="title"
                             class="form-control"
-                            placeholder="VPN Connection Failing"
                             required
                         >
                     </div>
@@ -262,7 +283,6 @@
                             name="description"
                             class="form-control"
                             rows="5"
-                            placeholder="Describe the IT issue..."
                             required
                         ></textarea>
                     </div>
@@ -277,7 +297,6 @@
                 </form>
 
             </div>
-
         </div>
 
         <div
@@ -305,15 +324,12 @@
                             Ticket {{ result.ticket_id }}
                         </h6>
 
-                        <p class="mb-1">
-                            <strong>
-                                {{ result.title }}
-                            </strong>
+                        <p>
+                            <strong>{{ result.title }}</strong>
                         </p>
 
-                        <p class="mb-1">
-                            Employee:
-                            {{ result.employee_name }}
+                        <p>
+                            Employee: {{ result.employee_name }}
                         </p>
 
                         <small class="text-muted">
@@ -355,17 +371,94 @@
 
                         <div class="col-md-6">
                             <strong>Status</strong>
-                            <p class="text-success">
-                                {{ result.status }}
-                            </p>
+
+                            {% if result.status ==
+                            "Escalated to Human" %}
+
+                                <p class="status-escalated">
+                                    Escalated to Human
+                                </p>
+
+                            {% else %}
+
+                                <p class="status-pending">
+                                    Pending
+                                </p>
+
+                            {% endif %}
                         </div>
 
                     </div>
 
+                    {% if result.resolution %}
+
+                    <div class="result-box p-3 mb-4">
+
+                        <h4>AI Resolution Generator</h4>
+
+                        {% if result.resolution_status ==
+                        "ESCALATED_TO_HUMAN" %}
+
+                            <div class="alert alert-warning">
+                                Escalated to Human Support
+                            </div>
+
+                        {% endif %}
+
+                        <h6>RAG Workflow Status</h6>
+
+                        <ul>
+                            <li>
+                                Ticket Analysis:
+                                {{ result.workflow_status.ticket_analysis }}
+                            </li>
+
+                            <li>
+                                Knowledge Retrieval:
+                                {{ result.workflow_status.knowledge_retrieval }}
+                            </li>
+
+                            <li>
+                                Context Augmentation:
+                                {{ result.workflow_status.context_augmentation }}
+                            </li>
+
+                            <li>
+                                Response Generation:
+                                {{ result.workflow_status.response_generation }}
+                            </li>
+                        </ul>
+
+                        <h6>Generated Resolution</h6>
+
+                        <div class="alert alert-info">
+                            {{ result.resolution | replace("\n", "<br>") | safe }}
+                        </div>
+
+                        <h6>Knowledge Sources</h6>
+
+                        <ul>
+                            {% for source in result.sources %}
+                            <li>
+                                {{ source.id }} -
+                                {{ source.title }}
+                                (Relevance: {{ source.relevance }})
+                            </li>
+                            {% else %}
+                            <li>
+                                No relevant knowledge sources found.
+                            </li>
+                            {% endfor %}
+                        </ul>
+
+                    </div>
+
+                    {% endif %}
+
                 {% else %}
 
                     <p class="text-muted">
-                        Submit a ticket to view AI classification results.
+                        Submit a ticket to view AI results.
                     </p>
 
                 {% endif %}
@@ -411,18 +504,17 @@
                 </div>
 
             </div>
-
         </div>
 
     </div>
 
     <div
         class="card p-4 mt-4"
-        id="recent-tickets"
+        id="ticket-history"
     >
 
         <h4 class="card-title mb-3">
-            Recent Tickets
+            Ticket History
         </h4>
 
         <div class="table-responsive">
@@ -438,6 +530,7 @@
                         <th>Severity</th>
                         <th>Priority</th>
                         <th>Status</th>
+                        <th>Actions</th>
                     </tr>
                 </thead>
 
@@ -446,26 +539,93 @@
                     {% for ticket in recent_tickets %}
 
                     <tr>
-                        <td>{{ "%04d"|format(ticket["id"]) }}</td>
-                        <td>{{ ticket["employee_name"] }}</td>
-                        <td>{{ ticket["title"] }}</td>
-                        <td>{{ ticket["category"] }}</td>
-                        <td>{{ ticket["severity"] }}</td>
-                        <td>{{ ticket["priority"] }}</td>
                         <td>
-                            <span class="badge bg-success">
-                                {{ ticket["status"] }}
-                            </span>
+                            {{ "%04d"|format(ticket["id"]) }}
                         </td>
+
+                        <td>
+                            {{ ticket["employee_name"] }}
+                        </td>
+
+                        <td>
+                            {{ ticket["title"] }}
+                        </td>
+
+                        <td>
+                            {{ ticket["category"] }}
+                        </td>
+
+                        <td>
+                            {{ ticket["severity"] }}
+                        </td>
+
+                        <td>
+                            {{ ticket["priority"].split(" - ")[0] }}
+                        </td>
+
+                        <td>
+
+                            {% if ticket["status"] == "Resolved" %}
+
+                                <span class="status-resolved">
+                                    Resolved
+                                </span>
+
+                            {% elif ticket["status"] ==
+                            "Escalated to Human" %}
+
+                                <span class="status-escalated">
+                                    Escalated to Human
+                                </span>
+
+                            {% else %}
+
+                                <span class="status-pending">
+                                    Pending
+                                </span>
+
+                            {% endif %}
+
+                        </td>
+
+                        <td>
+
+                            {% if ticket["status"] in ["Pending", "Classified"] %}
+
+                                <form
+                                    method="POST"
+                                    action="/resolve/{{ ticket['id'] }}"
+                                >
+                                    <button
+                                        type="submit"
+                                        class="btn btn-sm btn-success"
+                                    >
+                                        Mark Resolved
+                                    </button>
+                                </form>
+
+                            {% elif ticket["status"] == "Resolved" %}
+
+                                 <span class="text-muted">
+                                    Completed
+                                </span>
+
+                            {% elif ticket["status"] == "Escalated to Human" %}
+
+                                <span class="text-muted">
+                                    Human Review
+                                </span>
+
+                            {% endif %}
+
+                        </td>
+
                     </tr>
 
                     {% else %}
 
                     <tr>
-                        <td
-                            colspan="7"
-                            class="text-muted"
-                        >
+                        <td colspan="8" class="text-muted">
                             No tickets submitted yet.
                         </td>
                     </tr>
@@ -481,41 +641,5 @@
     </div>
 
 </main>
-
-<script>
-function updateActiveMenu() {
-    const currentPath = window.location.pathname;
-    const currentHash = window.location.hash;
-
-    document.querySelectorAll(".nav-link").forEach(link => {
-        link.classList.remove("active");
-    });
-
-    if (currentPath === "/analytics") {
-        document
-            .querySelector('[data-page="analytics"]')
-            ?.classList.add("active");
-    } else if (currentPath === "/dashboard") {
-        document
-            .querySelector('[data-page="dashboard"]')
-            ?.classList.add("active");
-    } else if (currentHash === "#classification-result") {
-        document
-            .querySelector('[data-page="ai-agent"]')
-            ?.classList.add("active");
-    } else if (currentHash === "#recent-tickets") {
-        document
-            .querySelector('[data-page="recent-tickets"]')
-            ?.classList.add("active");
-    } else {
-        document
-            .querySelector('[data-page="tickets"]')
-            ?.classList.add("active");
-    }
-}
-
-window.addEventListener("load", updateActiveMenu);
-window.addEventListener("hashchange", updateActiveMenu);
-</script>
 </body>
 </html>

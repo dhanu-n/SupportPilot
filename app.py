@@ -1,13 +1,28 @@
-from flask import Flask, render_template, request
+from flask import (
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for
+)
+
 from time import perf_counter
+
 from classifier import classify_ticket
-from database import get_average_confidence
+from rag.pipeline import run_rag_pipeline
+
 from database import (
     create_table,
     save_ticket,
-    get_recent_tickets,
+    resolve_ticket,
+    escalate_ticket,
+    get_all_tickets,
     get_ticket_count,
-    get_average_confidence
+    get_average_confidence,
+    get_resolution_metrics,
+    get_resolved_tickets_by_bucket,
+    get_resolved_tickets_last_7_days,
+    get_escalated_ticket_count
 )
 
 
@@ -65,13 +80,25 @@ def m1_home():
 
         else:
 
+            combined_text = f"{title} {description}"
+
             (
                 category,
                 sub_category,
                 severity,
                 priority,
                 confidence
-            ) = classify_ticket(description)
+            ) = classify_ticket(combined_text)
+
+            rag_ticket = {
+                "ticket_id": None,
+                "title": title,
+                "description": description,
+                "category": category,
+                "priority": priority
+            }
+
+            rag_result = run_rag_pipeline(rag_ticket)
 
             ticket_id = save_ticket(
                 employee_name,
@@ -85,6 +112,15 @@ def m1_home():
                 priority,
                 confidence
             )
+
+            if (
+                rag_result["resolution_status"]
+                == "ESCALATED_TO_HUMAN"
+            ):
+                escalate_ticket(ticket_id)
+                ticket_status = "Escalated to Human"
+            else:
+                ticket_status = "Pending"
 
             processing_time = round(
                 perf_counter() - start_time,
@@ -103,16 +139,36 @@ def m1_home():
                 "severity": severity,
                 "priority": priority,
                 "confidence": confidence,
-                "status": "Classified"
+                "status": ticket_status,
+                "rag_analysis": rag_result["analysis"],
+                "retrieved_documents": rag_result["documents"],
+                "context": rag_result["context"],
+                "resolution": rag_result["resolution"],
+                "sources": rag_result["sources"],
+                "resolution_status": rag_result["resolution_status"],
+                "workflow_status": rag_result["workflow_status"]
             }
 
     return render_template(
         "m1.html",
         result=result,
-        recent_tickets=get_recent_tickets(),
+        recent_tickets=get_all_tickets(),
         total_tickets=get_ticket_count(),
         average_confidence=get_average_confidence(),
         processing_time=processing_time
+    )
+
+
+@app.route(
+    "/resolve/<int:ticket_id>",
+    methods=["POST"]
+)
+def resolve_ticket_route(ticket_id):
+
+    resolve_ticket(ticket_id)
+
+    return redirect(
+        url_for("m1_home")
     )
 
 
@@ -122,7 +178,15 @@ def analytics():
     return render_template(
         "analytics.html",
         total_tickets=get_ticket_count(),
-        average_confidence=get_average_confidence()
+        average_confidence=get_average_confidence(),
+        resolution_metrics=get_resolution_metrics(),
+        tickets_24_hours=get_resolved_tickets_by_bucket(
+            "Within 24 Hours"
+        ),
+        tickets_48_hours=get_resolved_tickets_by_bucket(
+            "Within 48 Hours"
+        ),
+        tickets_last_7_days=get_resolved_tickets_last_7_days()
     )
 
 
@@ -130,12 +194,27 @@ def analytics():
 def dashboard():
 
     return render_template(
-        "dashboard.html"
+        "dashboard.html",
+        average_confidence=get_average_confidence(),
+        escalated_count=get_escalated_ticket_count(),
+        resolution_metrics=get_resolution_metrics()
     )
+
+
+@app.route("/api/resolution-stats")
+def resolution_stats():
+
+    metrics = get_resolution_metrics()
+
+    return {
+        "within_24_hours": metrics["within_24_hours"],
+        "within_48_hours": metrics["within_48_hours"]
+    }
 
 
 @app.route("/api/stats")
 def stats():
+
     import sqlite3
 
     connection = sqlite3.connect("tickets.db")
@@ -162,7 +241,6 @@ def stats():
     connection.close()
 
     return {
-        "average_confidence": get_average_confidence(),
         "severity": {
             row["severity"]: row["total"]
             for row in severity_rows
@@ -178,6 +256,7 @@ def stats():
             for row in category_rows
         }
     }
+
 
 if __name__ == "__main__":
 

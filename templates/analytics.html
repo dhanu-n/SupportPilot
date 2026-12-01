@@ -22,19 +22,18 @@
             min-height: 100vh;
             position: fixed;
             background: #172554;
-            border-right: 1px solid #0f172a;
             padding: 28px 18px;
         }
 
         .brand {
-            color: #ffffff;
+            color: white;
             font-size: 24px;
             font-weight: bold;
             margin-bottom: 42px;
         }
 
         .nav-link {
-            color: #ffffff;
+            color: white;
             margin-bottom: 12px;
             border-radius: 8px;
             padding: 12px;
@@ -43,13 +42,22 @@
         .nav-link:hover,
         .nav-link.active {
             background: #1e3a8a;
-            color: #ffffff;
+            color: white;
             font-weight: bold;
         }
 
         .main-content {
             margin-left: 230px;
-            padding: 35px;
+            padding: 40px;
+        }
+
+        .page-title {
+            color: #182433;
+            font-weight: 700;
+        }
+
+        .subtitle {
+            color: #64748b;
         }
 
         .card {
@@ -58,14 +66,51 @@
             box-shadow: 0 3px 14px rgba(15, 23, 42, 0.08);
         }
 
-        .metric {
-            font-size: 30px;
-            font-weight: bold;
-            color: #1267d6;
+        #tickets-7-table {
+            display: none;
         }
 
-        .label {
+        .metric-card {
+            min-height: 170px;
+            height: 100%;
+            text-align: center;
+            padding: 28px 18px;
+        }
+
+        .metric-label {
             color: #64748b;
+            font-size: 18px;
+        }
+
+        .metric-value {
+            color: #1267d6;
+            font-size: 38px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .status-active {
+            color: #198754;
+        }
+
+        .period-buttons {
+            display: flex;
+            gap: 12px;
+        }
+
+        .period-button {
+            width: auto !important;
+            min-width: 110px;
+            padding: 8px 18px;
+        }
+
+        #ticket-results {
+            display: none;
+        }
+
+        #tickets-24-table,
+        #tickets-48-table {
+            display: none;
         }
 
         @media (max-width: 800px) {
@@ -77,9 +122,10 @@
 
             .main-content {
                 margin-left: 0;
-                padding: 18px;
+                padding: 20px;
             }
         }
+
     </style>
 </head>
 
@@ -88,84 +134,66 @@
 <aside class="sidebar">
     <div class="brand">SupportPilot</div>
 
-    <a class="nav-link" href="/" data-page="tickets">
-        Tickets
-    </a>
+    <a class="nav-link" href="/">Tickets</a>
 
-    <a
-        class="nav-link"
-        href="/#classification-result"
-        data-page="ai-agent"
-    >
+    <a class="nav-link" href="/#classification-result">
         AI Agent
     </a>
 
-    <a
-        class="nav-link"
-        href="/#recent-tickets"
-        data-page="recent-tickets"
-    >
-        Recent Tickets
+    <a class="nav-link" href="/#recent-tickets">
+        Ticket History
     </a>
 
-    <a
-        class="nav-link"
-        href="/analytics"
-        data-page="analytics"
-    >
+    <a class="nav-link active" href="/analytics">
         Analytics
     </a>
 
-    <a
-        class="nav-link"
-        href="/dashboard"
-        data-page="dashboard"
-    >
+    <a class="nav-link" href="/dashboard">
         Dashboard
     </a>
 </aside>
 
 <main class="main-content">
 
-    <h1>SupportPilot Analytics</h1>
+    <div class="mb-5">
+        <h1 class="page-title">
+            SupportPilot Analytics
+        </h1>
 
-    <p class="text-muted">
-        Ticket classification and processing overview
-    </p>
+        <p class="subtitle">
+            Ticket classification and resolution overview
+        </p>
+    </div>
 
-    <div class="row g-4 mt-3">
+    <div class="row g-4 mb-4">
 
         <div class="col-md-4">
-            <div class="card p-4 text-center">
-                <div class="label">
-                    Total Tickets
-                </div>
+            <div class="card metric-card">
+                <div class="metric-label">Total Tickets</div>
 
-                <div class="metric">
+                <div class="metric-value">
                     {{ total_tickets }}
                 </div>
             </div>
         </div>
 
         <div class="col-md-4">
-            <div class="card p-4 text-center">
-                <div class="label">
+            <div class="card metric-card">
+                <div class="metric-label">
                     Classification Accuracy
                 </div>
 
-                <div class="metric">
+                <div class="metric-value">
                     {{ average_confidence }}%
                 </div>
             </div>
         </div>
 
         <div class="col-md-4">
-            <div class="card p-4 text-center">
-                <div class="label">
-                    System Status
-                </div>
+            <div class="card metric-card">
+                <div class="metric-label">System Status</div>
 
-                <div class="metric text-success">
+                <div class="metric-value status-active">
                     Active
                 </div>
             </div>
@@ -173,46 +201,329 @@
 
     </div>
 
+    <div class="row g-4 mb-4">
+
+        <div class="col-md-3">
+            <div class="card metric-card">
+                <div class="metric-label">
+                    Resolved Tickets
+                </div>
+
+                <div class="metric-value">
+                    {{ resolution_metrics.total_resolved }}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card metric-card">
+                <div class="metric-label">
+                    Resolved Within 24 Hours
+                </div>
+
+                <div
+                    class="metric-value"
+                    style="color: #198754;"
+                >
+                    {{ resolution_metrics.within_24_hours }}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card metric-card">
+                <div class="metric-label">
+                    Resolved Within 48 Hours
+                </div>
+
+                <div
+                    class="metric-value"
+                    style="color: #f0a500;"
+                >
+                    {{ resolution_metrics.within_48_hours }}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card metric-card">
+                <div class="metric-label">
+                    Average Resolution Time
+                </div>
+
+                <div class="metric-value">
+                    {{ resolution_metrics.average_resolution_time }}
+                </div>
+
+                <small>hours</small>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="card p-4 mt-4">
+
+        <h4>Resolution Performance</h4>
+
+        <p class="text-muted">
+            Select a resolution period to view resolved tickets.
+        </p>
+
+        <div class="period-buttons mt-3">
+
+            <button
+                type="button"
+                class="btn btn-outline-success period-button"
+                onclick="showResolutionData('24')"
+            >
+                24 Hours
+            </button>
+
+            <button
+                type="button"
+                class="btn btn-outline-warning period-button"
+                onclick="showResolutionData('48')"
+            >
+                48 Hours
+            </button>
+
+            <button
+                type="button"
+                class="btn btn-outline-primary period-button"
+                onclick="showResolutionData('7')"
+            >
+                Last 7 Days
+            </button>
+
+        </div>
+
+    </div>
+
+    <div
+        id="ticket-results"
+        class="card p-4 mt-4"
+    >
+
+        <h4 id="ticket-results-title">
+            Resolved Tickets
+        </h4>
+
+        <div id="tickets-24-table">
+
+            <div class="table-responsive mt-3">
+
+                <table class="table table-bordered align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>Ticket ID</th>
+                            <th>Employee</th>
+                            <th>Title</th>
+                            <th>Category</th>
+                            <th>Priority</th>
+                            <th>Resolution Time</th>
+                            <th>Resolved At</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for ticket in tickets_24_hours %}
+
+                        <tr>
+                            <td>{{ ticket["ticket_id"] }}</td>
+                            <td>{{ ticket["employee_name"] }}</td>
+                            <td>{{ ticket["title"] }}</td>
+                            <td>{{ ticket["category"] }}</td>
+                            <td>{{ ticket["priority"] }}</td>
+                            <td>
+                                {{ ticket["resolution_time_hours"] }}
+                                hours
+                            </td>
+                            <td>{{ ticket["resolved_at"] }}</td>
+                        </tr>
+
+                        {% else %}
+
+                        <tr>
+                            <td colspan="7">
+                                No tickets resolved within 24 hours.
+                            </td>
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+        <div id="tickets-48-table">
+
+            <div class="table-responsive mt-3">
+
+                <table class="table table-bordered align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>Ticket ID</th>
+                            <th>Employee</th>
+                            <th>Title</th>
+                            <th>Category</th>
+                            <th>Priority</th>
+                            <th>Resolution Time</th>
+                            <th>Resolved At</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for ticket in tickets_48_hours %}
+
+                        <tr>
+                            <td>{{ ticket["ticket_id"] }}</td>
+                            <td>{{ ticket["employee_name"] }}</td>
+                            <td>{{ ticket["title"] }}</td>
+                            <td>{{ ticket["category"] }}</td>
+                            <td>{{ ticket["priority"] }}</td>
+                            <td>
+                                {{ ticket["resolution_time_hours"] }}
+                                hours
+                            </td>
+                            <td>{{ ticket["resolved_at"] }}</td>
+                        </tr>
+
+                        {% else %}
+
+                        <tr>
+                            <td colspan="7">
+                                No tickets resolved within 48 hours.
+                            </td>
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+
+        <div id="tickets-7-table">
+
+    <div class="table-responsive mt-3">
+
+        <table class="table table-bordered align-middle">
+
+            <thead>
+                <tr>
+                    <th>Ticket ID</th>
+                    <th>Employee</th>
+                    <th>Title</th>
+                    <th>Category</th>
+                    <th>Priority</th>
+                    <th>Resolution Time</th>
+                    <th>Resolved At</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for ticket in tickets_last_7_days %}
+
+                <tr>
+                    <td>{{ ticket["ticket_id"] }}</td>
+                    <td>{{ ticket["employee_name"] }}</td>
+                    <td>{{ ticket["title"] }}</td>
+                    <td>{{ ticket["category"] }}</td>
+                    <td>{{ ticket["priority"] }}</td>
+                    <td>
+                        {{ ticket["resolution_time_hours"] }}
+                        hours
+                    </td>
+                    <td>{{ ticket["resolved_at"] }}</td>
+                </tr>
+
+                {% else %}
+
+                <tr>
+                    <td colspan="7">
+                        No tickets resolved in the last 7 days.
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+    </div>
+
 </main>
-
 <script>
-function updateActiveMenu() {
-    const currentPath = window.location.pathname;
-    const currentHash = window.location.hash;
+function showResolutionData(period) {
 
-    document.querySelectorAll(".nav-link").forEach(link => {
-        link.classList.remove("active");
-    });
+    const results = document.getElementById(
+        "ticket-results"
+    );
 
-    if (currentPath === "/analytics") {
-        document
-            .querySelector('[data-page="analytics"]')
-            ?.classList.add("active");
+    const table24 = document.getElementById(
+        "tickets-24-table"
+    );
+
+    const table48 = document.getElementById(
+        "tickets-48-table"
+    );
+
+    const table7 = document.getElementById(
+        "tickets-7-table"
+    );
+
+    const title = document.getElementById(
+        "ticket-results-title"
+    );
+
+    results.style.display = "block";
+
+    table24.style.display = "none";
+    table48.style.display = "none";
+    table7.style.display = "none";
+
+    if (period === "24") {
+
+        table24.style.display = "block";
+
+        title.innerText =
+            "Tickets Resolved Within 24 Hours";
     }
-    else if (currentPath === "/dashboard") {
-        document
-            .querySelector('[data-page="dashboard"]')
-            ?.classList.add("active");
+
+    if (period === "48") {
+
+        table48.style.display = "block";
+
+        title.innerText =
+            "Tickets Resolved Within 48 Hours";
     }
-    else if (currentHash === "#classification-result") {
-        document
-            .querySelector('[data-page="ai-agent"]')
-            ?.classList.add("active");
-    }
-    else if (currentHash === "#recent-tickets") {
-        document
-            .querySelector('[data-page="recent-tickets"]')
-            ?.classList.add("active");
-    }
-    else {
-        document
-            .querySelector('[data-page="tickets"]')
-            ?.classList.add("active");
+
+    if (period === "7") {
+
+        table7.style.display = "block";
+
+        title.innerText =
+            "Tickets Resolved in the Last 7 Days";
     }
 }
-
-window.addEventListener("load", updateActiveMenu);
-window.addEventListener("hashchange", updateActiveMenu);
 </script>
 </body>
 </html>

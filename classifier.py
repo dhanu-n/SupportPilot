@@ -1,77 +1,126 @@
 import json
-import re
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_PATH = BASE_DIR / "data" / "training_data.json"
 
-with open(DATA_PATH, "r", encoding="utf-8") as file:
+
+with open(
+    DATA_PATH,
+    "r",
+    encoding="utf-8"
+) as file:
     TRAINING_DATA = json.load(file)
 
 
 KEYWORDS = {
     "Network Connectivity": [
-        "vpn", "wifi", "wi-fi", "internet", "network",
-        "connection", "router", "dns"
+        "vpn",
+        "wifi",
+        "wi-fi",
+        "internet",
+        "network",
+        "connection",
+        "router",
+        "dns",
+        "production",
+        "outage",
+        "server",
+        "firewall"
     ],
+
     "Software": [
-        "software", "application", "app", "install",
-        "installation", "program", "system error"
+        "software",
+        "application",
+        "app",
+        "install",
+        "installation",
+        "program",
+        "system error",
+        "system"
     ],
+
     "Account Access": [
-        "password", "login", "log in", "account",
-        "locked", "reset password", "access denied"
+        "password",
+        "login",
+        "log in",
+        "account",
+        "locked",
+        "reset password",
+        "access denied",
+        "authentication",
+        "mfa"
     ],
+
     "Hardware": [
-        "printer", "keyboard", "mouse", "monitor",
-        "laptop", "computer", "screen", "device"
+        "printer",
+        "keyboard",
+        "mouse",
+        "monitor",
+        "laptop",
+        "computer",
+        "screen",
+        "display",
+        "device",
+        "chair"
     ]
 }
 
 
-def classify_ticket(description):
-    text = description.lower().strip()
+def classify_ticket(ticket_text):
+
+    text = ticket_text.lower().strip()
 
     scores = {}
 
     for category, keywords in KEYWORDS.items():
+
         score = 0
 
         for keyword in keywords:
+
             if keyword in text:
                 score += 1
 
         scores[category] = score
 
-    category = max(scores, key=scores.get)
+    category = max(
+        scores,
+        key=scores.get
+    )
 
     if scores[category] == 0:
+
         category = "System Troubleshooting"
         sub_category = "General System Issue"
-        severity = "Medium"
-        priority = "P3 - Medium"
         confidence = 62
-        return category, sub_category, severity, priority, confidence
 
-    matched_score = scores[category]
-    confidence = min(95, 70 + matched_score * 8)
+    else:
 
-    sub_categories = {
-        "Network Connectivity": "VPN Access",
-        "Software": "Software Installation",
-        "Account Access": "Password Reset",
-        "Hardware": "Printer / Device Issue"
-    }
+        matched_score = scores[category]
 
-    sub_category = sub_categories.get(
-        category,
-        "General Issue"
-    )
+        confidence = min(
+            95,
+            70 + matched_score * 8
+        )
+
+        sub_categories = {
+            "Network Connectivity": "VPN Access",
+            "Software": "Software Installation",
+            "Account Access": "Password Reset",
+            "Hardware": "Printer / Device Issue"
+        }
+
+        sub_category = sub_categories.get(
+            category,
+            "General Issue"
+        )
 
     urgent_words = [
         "urgent",
         "critical",
         "production down",
+        "production outage",
         "cannot work",
         "business stopped",
         "client meeting",
@@ -83,16 +132,48 @@ def classify_ticket(description):
         "unable",
         "failed",
         "error",
-        "down"
+        "down",
+        "outage",
+        "blocked"
     ]
 
-    if any(word in text for word in urgent_words):
+    low_words = [
+        "minor",
+        "low priority",
+        "not urgent",
+        "when possible",
+        "cosmetic",
+        "general request"
+    ]
+
+    # Check low priority first so "not urgent"
+    # is not incorrectly classified as Critical.
+    if any(
+        word in text
+        for word in low_words
+    ):
+
+        severity = "Low"
+        priority = "P4 - Low"
+
+    elif any(
+        word in text
+        for word in urgent_words
+    ):
+
         severity = "Critical"
         priority = "P1 - Critical"
-    elif any(word in text for word in high_words):
+
+    elif any(
+        word in text
+        for word in high_words
+    ):
+
         severity = "High"
         priority = "P2 - High"
+
     else:
+
         severity = "Medium"
         priority = "P3 - Medium"
 
@@ -106,8 +187,18 @@ def classify_ticket(description):
 
 
 if __name__ == "__main__":
-    result = classify_ticket(
-        "Unable to connect to VPN and I have an important meeting"
-    )
 
-    print(result)
+    test_cases = [
+        "Production network is down and the entire team cannot work",
+        "VPN connection failed",
+        "Password reset request",
+        "Minor cosmetic display issue, not urgent"
+    ]
+
+    for test_case in test_cases:
+
+        result = classify_ticket(test_case)
+
+        print(test_case)
+        print(result)
+        print("-" * 50)

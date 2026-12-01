@@ -1,0 +1,38 @@
+[
+  {
+    "id": "KB001",
+    "title": "VPN Troubleshooting Guide",
+    "category": "Network Connectivity",
+    "content": "Verify that the user has an active internet connection. Check the VPN client configuration and VPN server address. Verify authentication settings. Restart the VPN service and retry the connection."
+  },
+  {
+    "id": "KB002",
+    "title": "Network Firewall Configuration",
+    "category": "Network Connectivity",
+    "content": "Corporate firewalls must allow VPN traffic. Verify that VPN traffic is permitted on ports 500 and 4500 for IPsec-based VPN connections."
+  },
+  {
+    "id": "KB003",
+    "title": "VPN Authentication Problems",
+    "category": "Authentication",
+    "content": "Verify the username, password, MFA configuration, cached credentials, and authentication method configured in the VPN client."
+  },
+  {
+    "id": "KB004",
+    "title": "Software Installation Guide",
+    "category": "Software",
+    "content": "Verify that the user has permission to install software. Check system compatibility, available storage, and required dependencies. Restart the installation after correcting the error."
+  },
+  {
+    "id": "KB005",
+    "title": "Password Reset Guide",
+    "category": "Account Access",
+    "content": "Use the password reset option, verify the registered email address, complete MFA verification, and create a new secure password."
+  },
+  {
+    "id": "KB006",
+    "title": "Display Issue Troubleshooting Guide",
+    "category": "Hardware",
+    "content": "Check the display cable and power connection. Restart the computer and monitor. Verify the display settings and screen resolution. If the issue continues, test with another monitor or cable."
+  }
+]
